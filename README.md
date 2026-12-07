@@ -1,6 +1,6 @@
 # RetroLens Chrome Extension — Clean Camera Gesture Effects
 
-Ekstensi Google Chrome (Manifest V3) untuk menambahkan efek visual gestur tangan *real-time* (**Love**, **Disco Laser**, **Hujan Petir**, dan **Aura Api**) langsung pada **kamera bawaan laptop / webcam** di situs video chat seperti **Umingle**, **OmeTV**, dan **Omegle** — **100% mandiri di dalam browser tanpa Python, tanpa OBS Virtual Camera, tanpa efek suara tambahan, dan tampilan layar 100% bersih tanpa teks/UI apapun**.
+Ekstensi Google Chrome (Manifest V3) untuk menambahkan efek visual gestur tangan *real-time* (**Love**, **Disco Laser**, **Hujan Petir**, dan **Aura Api**) langsung pada **kamera bawaan laptop / webcam** di situs video chat seperti **Umingle**, **OmeTV**, dan **Omegle** — **
 
 > **Kredit & Asal Proyek:**
 > Proyek ini merupakan adaptasi **versi Ekstensi Chrome (Browser-Native)** dari proyek **[SamDePaull/retrolens](https://github.com/SamDePaull/retrolens)** (*Retrolens - Hand Tracking Filter & Portal* berbasis Python, OpenCV & MediaPipe; versi awal lensa dibuat oleh [kurtubi01](https://github.com/kurtubi01/hand_tracking) dan dikembangkan lebih lanjut oleh [SamDePaull](https://github.com/SamDePaull)).
@@ -13,7 +13,6 @@ Ekstensi Google Chrome (Manifest V3) untuk menambahkan efek visual gestur tangan
 - **Langsung Terpilih di Kamera Bawaan Laptop:** Mencegat `navigator.mediaDevices.getUserMedia` secara transparan sehingga situs tetap membaca nama kamera asli perangkat Anda (tanpa kamera virtual).
 - **Layar 100% Bersih (Zero UI / Zero Watermark):** Saat tidak ada gestur, video yang tampil adalah gambar kamera asli tanpa menu, tanpa indikator FPS, tanpa garis kerangka jari, dan tanpa tulisan apapun. Efek hanya muncul ketika Anda melakukan gestur.
 - **Tanpa Efek Suara (Silent FX):** Tidak menambahkan musik/suara efek ke mikrofon maupun speaker; suara obrolan mikrofon asli Anda tetap jernih dan normal.
-- **Stabil & Mulus 30 FPS:** Pemrosesan AI berjalan di thread terpisah (**Web Worker** `ai_worker.js`) pada resolusi ringan dengan interpolasi gerakan halus, sehingga video kamera tetap berjalan konstan 30 FPS tanpa patah-patah saat tangan bergerak.
 - **Efek di Belakang Badan:** Menggunakan `selfie_segmenter.tflite` untuk memisahkan siluet tubuh sehingga laser panggung, hujan jauh, kilat langit, dan kobaran Aura Api muncul secara dramatis di belakang badan Anda.
 
 ---
