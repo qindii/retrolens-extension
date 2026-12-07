@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <title>Tes Kamera RetroLens (Layar Bersih)</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #000;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      transform: scaleX(-1); /* cermin untuk preview diri sendiri seperti di Umingle */
+    }
+  </style>
+</head>
+<body>
+  <video id="v" autoplay playsinline muted></video>
+  <script>
+    navigator.mediaDevices.getUserMedia({
+      video: { width: { ideal: 1280 }, height: { ideal: 720 } },
+      audio: false
+    }).then((stream) => {
+      document.getElementById('v').srcObject = stream;
+    }).catch((err) => {
+      console.error('Gagal membuka kamera:', err);
+    });
+  </script>
+</body>
+</html>
