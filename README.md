@@ -1,6 +1,6 @@
 # RetroLens Chrome Extension — Clean Camera Gesture Effects
 
-Ekstensi Google Chrome (Manifest V3) untuk menambahkan efek visual gestur tangan *real-time* (**Love**, **Disco Laser**, **Hujan Petir**, dan **Aura Api**) langsung pada **kamera bawaan laptop / webcam** di situs video chat seperti **Umingle**, **OmeTV**, dan **Omegle** — **
+Ekstensi Google Chrome (Manifest V3) untuk menambahkan efek visual gestur tangan *real-time* (**Love**, **Disco Laser**, **Hujan Petir**, **Aura Api**, **Thumbs Up 👍**, dan **Jari Tengah 🖕** bergaya reaksi balon iPhone) langsung pada **kamera bawaan laptop / webcam** di situs video chat seperti **Umingle**, **OmeTV**, dan **Omegle**.
 
 > **Kredit & Asal Proyek:**
 > Proyek ini merupakan adaptasi **versi Ekstensi Chrome (Browser-Native)** dari proyek **[SamDePaull/retrolens](https://github.com/SamDePaull/retrolens)** (*Retrolens - Hand Tracking Filter & Portal* berbasis Python, OpenCV & MediaPipe; versi awal lensa dibuat oleh [kurtubi01](https://github.com/kurtubi01/hand_tracking) dan dikembangkan lebih lanjut oleh [SamDePaull](https://github.com/SamDePaull)).
@@ -23,7 +23,9 @@ Tahan gestur selama ~0,2 detik untuk memicu efek. Lepaskan gestur untuk memudark
 
 | Efek | Gestur 1 Tangan (Normal) | Gestur 2 Tangan (Versi MAX) |
 |---|---|---|
-| **Love (Cinta)** | *Finger heart* (jempol menyilang ujung telunjuk, jari lain terlipat) | Bentuk hati dengan kedua tangan (hati besar berdetak + semburan hati & sinar berputar) |
+| **Love (Cinta)** | *Finger heart* yang ditahan tenang (jempol menyilang ujung telunjuk di atas kepalan, jari lain terlipat rapat) | Bentuk hati dengan kedua tangan (hati besar berdetak + semburan hati & sinar berputar) |
+| **Thumbs Up (👍 Gaya iPhone)** | Acungkan jempol tegak ke atas (*thumbs up*) — memunculkan balon reaksi 3D bergaya iPhone + gelembung 👍 melayang | Acungkan kedua jempol ke atas (dua balon reaksi + gelembung 👍 ekstra ramai) |
+| **Jari Tengah (🖕 Gaya iPhone)** | Acungkan jari tengah tegak ke atas (jari lain terlipat) — memunculkan balon reaksi 3D bergaya iPhone + gelembung 🖕 melayang | Acungkan jari tengah di kedua tangan (dua balon reaksi + gelembung 🖕 ekstra ramai) |
 | **Disco Laser** | Salam Metal (telunjuk & kelingking tegak, jari tengah & manis terlipat) | Salam Metal dengan kedua tangan (jaring laser antar tangan, laser ekstra & strobo) |
 | **Hujan Petir** | Jempol ke bawah (*thumbs down*) | Jempol ke bawah dengan kedua tangan (badai deras + sambaran petir menyambar jempol) |
 | **Aura Api** | — | Buka lebar **kedua telapak tangan** menghadap kamera. Tahan ~2,5 detik untuk berubah menjadi **Aura Api Biru MAX** dengan percikan listrik |

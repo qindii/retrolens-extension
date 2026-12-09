@@ -12,11 +12,12 @@ export function setExtensionRoot(root) {
   EXT_ROOT = root.endsWith('/') ? root : root + '/';
 }
 
-const TAHAN = 0.20;      // detik gestur ditahan sebelum efek menyala
+const TAHAN = 0.24;      // detik gestur ditahan sebelum efek menyala
+const TAHAN_LOVE = 0.34; // love butuh ditahan sedikit lebih mantap & tangan tenang (cegah bocor saat tangan bergerak)
 const LEPAS = 0.55;      // detik efek bertahan setelah gestur dilepas
 const AURA_MAX = 2.5;    // detik dua telapak ditahan sampai jadi Aura Api Biru MAX
 const BPM = 124;
-const EFEK_LIST = ['badai', 'cinta', 'disko', 'aura'];
+const EFEK_LIST = ['badai', 'cinta', 'disko', 'aura', 'tengah', 'jempol'];
 
 // Resolusi deteksi AI super ringan (seperti MODE_HEMAT di Python, tapi lebih optimal untuk laptop)
 const AI_WIDTH = 320;
@@ -158,48 +159,106 @@ function fingersUp(p) {
   const thumb = dist(p[4], p[5]) > 0.55 * s && dist(p[4], p[9]) > dist(p[3], p[9]);
   return [
     thumb,
-    dist(p[8], p[0]) > dist(p[6], p[0]) * 1.05,
-    dist(p[12], p[0]) > dist(p[10], p[0]) * 1.05,
-    dist(p[16], p[0]) > dist(p[14], p[0]) * 1.05,
-    dist(p[20], p[0]) > dist(p[18], p[0]) * 1.05,
+    dist(p[8], p[0]) > dist(p[6], p[0]) * 1.08,
+    dist(p[12], p[0]) > dist(p[10], p[0]) * 1.08,
+    dist(p[16], p[0]) > dist(p[14], p[0]) * 1.08,
+    dist(p[20], p[0]) > dist(p[18], p[0]) * 1.08,
   ];
 }
 
-function classifyHand(p, up) {
+function classifyHand(p, up, handSpeed = 0) {
   const s = hsize(p);
   const f1 = !up[1], f2 = !up[2], f3 = !up[3], f4 = !up[4];
   const foldSum = (f1 ? 1 : 0) + (f2 ? 1 : 0) + (f3 ? 1 : 0) + (f4 ? 1 : 0);
 
-  // 1. Jempol ke bawah (Hujan Petir)
+  // Vektor arah jempol (pangkal -> ujung)
   const tx = p[4][0] - p[2][0];
   const ty = p[4][1] - p[2][1];
+  const tLen = Math.hypot(tx, ty) || 1e-4;
+
+  // 1. Jempol ke bawah / Thumbs Down (Hujan Petir)
   if (
     foldSum >= 3 &&
     dist(p[4], p[5]) > 0.7 * s &&
     p[4][1] > p[5][1] + 0.45 * s &&
     p[4][1] > p[3][1] &&
-    ty > 0.75 * Math.hypot(tx, ty) &&
+    ty > 0.75 * tLen &&
     p[4][1] > p[0][1] + 0.25 * s
   ) {
     return 'turun';
   }
 
-  // 2. Finger heart / Love 1 tangan
+  // 2. Jempol ke atas / Thumbs Up (gaya reaksi iPhone 👍)
+  // Jari telunjuk..kelingking terlipat rapat di telapak, jempol tegak lurus ke atas di atas kepalan
+  const curledTight =
+    foldSum === 4 &&
+    dist(p[8], p[0]) < dist(p[5], p[0]) * 1.32 &&
+    dist(p[12], p[0]) < dist(p[9], p[0]) * 1.28 &&
+    dist(p[16], p[0]) < dist(p[13], p[0]) * 1.28 &&
+    dist(p[20], p[0]) < dist(p[17], p[0]) * 1.32;
   if (
+    curledTight &&
+    dist(p[4], p[8]) > 0.48 * s &&
+    dist(p[4], p[5]) > 0.62 * s &&
+    ty < -0.72 * tLen &&
+    p[4][1] < p[3][1] - 0.12 * s &&
+    p[4][1] < p[5][1] - 0.32 * s &&
+    p[4][1] < p[0][1] - 0.25 * s
+  ) {
+    return 'jempol_atas';
+  }
+
+  // 3. Jari Tengah / Middle Finger (🖕 gaya reaksi iPhone)
+  // Hanya jari tengah yang tegak tinggi ke atas, telunjuk/manis/kelingking terlipat rapat
+  const mx = p[12][0] - p[9][0];
+  const my = p[12][1] - p[9][1];
+  const mLen = Math.hypot(mx, my) || 1e-4;
+  if (
+    up[2] &&
+    f1 && f3 && f4 &&
+    dist(p[12], p[0]) > 1.48 * s &&
+    my < -0.62 * mLen &&
+    p[12][1] < p[9][1] - 0.45 * s &&
+    dist(p[8], p[0]) < dist(p[6], p[0]) * 1.02 &&
+    dist(p[16], p[0]) < dist(p[14], p[0]) * 1.02 &&
+    dist(p[20], p[0]) < dist(p[18], p[0]) * 1.04
+  ) {
+    return 'jari_tengah';
+  }
+
+  // 4. Finger heart / Love 1 tangan (ANTI-BOCOR saat tangan bergerak!)
+  // Syarat ketat:
+  // - Tangan tidak sedang bergerak cepat (handSpeed rendah)
+  // - Jari tengah, manis, kelingking benar-benar terlipat rapat ke telapak (bukan tangan rileks bergerak)
+  // - Ujung jempol (4) & ujung/sendi atas telunjuk (8/7) bersentuhan rapat (< 0.30 * s)
+  // - Keduanya mengarah ke ATAS pergelangan tangan & menonjol keluar dari kepalan jari tengah
+  const otherThreeCurled =
     f2 && f3 && f4 &&
-    Math.min(dist(p[4], p[8]), dist(p[4], p[7])) < 0.42 * s &&
-    dist(p[8], p[0]) > 1.08 * s &&
-    dist(p[4], p[0]) > 1.08 * s
+    dist(p[12], p[0]) < dist(p[9], p[0]) * 1.16 &&
+    dist(p[16], p[0]) < dist(p[13], p[0]) * 1.16 &&
+    dist(p[20], p[0]) < dist(p[17], p[0]) * 1.18;
+  const pinchDist = Math.min(dist(p[4], p[8]), dist(p[4], p[7]), dist(p[3], p[8]));
+  // Pastikan jempol & telunjuk bersilangan/bertemu di atas buku jari tengah, bukan sekadar mencubit ke samping atau tangan mengepal
+  const aboveKnuckles = p[4][1] < p[0][1] - 0.35 * s && p[8][1] < p[0][1] - 0.35 * s;
+  const clearOfMiddle = dist(p[8], p[12]) > 0.38 * s && dist(p[4], p[12]) > 0.35 * s;
+  if (
+    handSpeed < 1.35 &&
+    otherThreeCurled &&
+    pinchDist < 0.31 * s &&
+    dist(p[8], p[0]) > 1.14 * s &&
+    dist(p[4], p[0]) > 1.14 * s &&
+    aboveKnuckles &&
+    clearOfMiddle
   ) {
     return 'love';
   }
 
-  // 3. Salam Metal / Disco
+  // 5. Salam Metal / Disco
   if (up[1] && up[4] && !up[2] && !up[3]) {
     return 'metal';
   }
 
-  // 4. Telapak tangan terbuka penuh
+  // 6. Telapak tangan terbuka penuh
   if (up[0] && up[1] && up[2] && up[3] && up[4]) {
     return 'telapak';
   }
@@ -207,28 +266,39 @@ function classifyHand(p, up) {
   return null;
 }
 
-function detectTwoHandHeart(a, b, ua, ub) {
+function detectTwoHandHeart(a, b, ua, ub, maxSpeed = 0) {
+  if (maxSpeed > 1.35) return null; // Jangan bocor saat dua tangan sedang bergerak lewat satu sama lain!
   const s = (hsize(a) + hsize(b)) * 0.5;
+  // Dua tangan harus terpisah secara horizontal (kiri & kanan), bukan 1 tangan tumpang tindih
+  if (dist(a[0], b[0]) < 0.45 * s) return null;
   const openA = (ua[1] ? 1 : 0) + (ua[2] ? 1 : 0) + (ua[3] ? 1 : 0) + (ua[4] ? 1 : 0);
   const openB = (ub[1] ? 1 : 0) + (ub[2] ? 1 : 0) + (ub[3] ? 1 : 0) + (ub[4] ? 1 : 0);
   if (openA >= 4 && openB >= 4) return null;
-  if (dist(a[4], b[4]) > 0.75 * s) return null;
+  if (dist(a[4], b[4]) > 0.62 * s) return null;
 
   const d8 = dist(a[8], b[8]);
   const d12 = dist(a[12], b[12]);
   const topA = d8 <= d12 ? a[8] : a[12];
   const topB = d8 <= d12 ? b[8] : b[12];
-  if (Math.min(d8, d12) > 0.8 * s) return null;
+  if (Math.min(d8, d12) > 0.65 * s) return null;
 
   const ty = (topA[1] + topB[1]) * 0.5;
   const by = (a[4][1] + b[4][1]) * 0.5;
-  if (ty > by - 0.45 * s) return null;
+  if (ty > by - 0.52 * s) return null;
+  // Jempol harus berada di bawah lengkungan jari atas & mengarah membentuk V bawah
+  if (a[4][1] < a[2][1] - 0.1 * s || b[4][1] < b[2][1] - 0.1 * s) return null;
 
   const cx = (topA[0] + topB[0] + a[4][0] + b[4][0]) * 0.25;
-  return { center: [cx, (ty + by) * 0.5], size: Math.max(by - ty, 0.8 * s) };
+  return { center: [cx, (ty + by) * 0.5], size: Math.max(by - ty, 0.85 * s) };
 }
 
-const GESTUR_MAP = { turun: 'badai', love: 'cinta', metal: 'disko' };
+const GESTUR_MAP = {
+  turun: 'badai',
+  love: 'cinta',
+  metal: 'disko',
+  jari_tengah: 'tengah',
+  jempol_atas: 'jempol',
+};
 
 // --------------------- Helper Visual & Sprite Cache ---------------------
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -303,6 +373,97 @@ function getHeartSprites() {
     heartSprites.push(cv);
   }
   return heartSprites;
+}
+
+// Sprite Reaksi Gaya iPhone / FaceTime (Balon Kaca Glossy 3D + Emoji 🖕 / 👍)
+let reactionSprites = null;
+function makeEmojiBubbleSprite(emojiChar, S, bubbleStyle, accentRgb) {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = S;
+  const ctx = cv.getContext('2d');
+  const cx = S * 0.5;
+  const cy = S * 0.46;
+  const R = S * 0.37;
+
+  if (bubbleStyle) {
+    // Bayangan lembut di bawah balon reaksi iOS
+    const sh = ctx.createRadialGradient(cx, cy + R * 0.14, R * 0.2, cx, cy + R * 0.14, R * 1.18);
+    sh.addColorStop(0, 'rgba(0,0,0,0.32)');
+    sh.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = sh;
+    ctx.beginPath();
+    ctx.arc(cx, cy + R * 0.14, R * 1.18, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Ekor gelembung pesan iMessage / FaceTime Reaction (2 bulatan kecil di bawah)
+    const drawTailDot = (tx, ty, tr) => {
+      const tg = ctx.createRadialGradient(tx - tr * 0.3, ty - tr * 0.3, tr * 0.1, tx, ty, tr);
+      tg.addColorStop(0, 'rgba(255,255,255,0.98)');
+      tg.addColorStop(0.7, `rgba(${238 + (accentRgb[0] >> 5)},${242 + (accentRgb[1] >> 5)},255,0.94)`);
+      tg.addColorStop(1, 'rgba(210,220,240,0.9)');
+      ctx.fillStyle = tg;
+      ctx.beginPath();
+      ctx.arc(tx, ty, tr, 0, Math.PI * 2);
+      ctx.fill();
+    };
+    drawTailDot(cx - R * 0.32, cy + R * 0.96, R * 0.17);
+    drawTailDot(cx - R * 0.48, cy + R * 1.17, R * 0.095);
+
+    // Badan balon 3D putih mutiara glossy khas iOS Reaction
+    const bg = ctx.createRadialGradient(cx - R * 0.28, cy - R * 0.32, R * 0.08, cx, cy, R);
+    bg.addColorStop(0, 'rgba(255,255,255,0.99)');
+    bg.addColorStop(0.68, 'rgba(246,249,255,0.96)');
+    bg.addColorStop(1, `rgba(${Math.round(215 + accentRgb[0] * 0.14)},${Math.round(222 + accentRgb[1] * 0.12)},${Math.round(235 + accentRgb[2] * 0.08)},0.94)`);
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    ctx.arc(cx, cy, R, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Cincin tepi kaca tipis
+    ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+    ctx.lineWidth = Math.max(2, S * 0.016);
+    ctx.stroke();
+
+    // Kilau pantulan cahaya atas balon
+    ctx.save();
+    ctx.translate(cx - R * 0.28, cy - R * 0.44);
+    ctx.rotate(-0.42);
+    const hl = ctx.createLinearGradient(0, -R * 0.14, 0, R * 0.14);
+    hl.addColorStop(0, 'rgba(255,255,255,0.85)');
+    hl.addColorStop(1, 'rgba(255,255,255,0.05)');
+    ctx.fillStyle = hl;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, R * 0.36, R * 0.14, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Render emoji tajam di tengah
+  const fontPx = Math.round(S * (bubbleStyle ? 0.43 : 0.68));
+  ctx.save();
+  ctx.font = `${fontPx}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.shadowColor = 'rgba(0,0,0,0.22)';
+  ctx.shadowBlur = S * 0.04;
+  ctx.shadowOffsetY = S * 0.018;
+  ctx.fillText(emojiChar, cx, cy + fontPx * 0.04);
+  ctx.restore();
+
+  return cv;
+}
+
+function getReactionSprites() {
+  if (reactionSprites) return reactionSprites;
+  reactionSprites = {
+    jempolMain: makeEmojiBubbleSprite('👍', 220, true, [65, 160, 255]),
+    jempolMini: makeEmojiBubbleSprite('👍', 112, false, [65, 160, 255]),
+    jempolBubble: makeEmojiBubbleSprite('👍', 128, true, [65, 160, 255]),
+    tengahMain: makeEmojiBubbleSprite('🖕', 220, true, [255, 95, 110]),
+    tengahMini: makeEmojiBubbleSprite('🖕', 112, false, [255, 95, 110]),
+    tengahBubble: makeEmojiBubbleSprite('🖕', 128, true, [255, 95, 110]),
+  };
+  return reactionSprites;
 }
 
 function boltPath(a, b, rough = 0.22, depth = 4) {
@@ -432,8 +593,8 @@ function makeSeamlessNoise(w, h, cellsX = 6, cellsY = 4) {
 // --------------------- Engine Per Stream (Ultra-Ringan) ---------------------
 class EffectSession {
   constructor() {
-    this.lv = { badai: 0, cinta: 0, disko: 0, aura: 0 };
-    this.mx = { badai: 0, cinta: 0, disko: 0, aura: 0 };
+    this.lv = { badai: 0, cinta: 0, disko: 0, aura: 0, tengah: 0, jempol: 0 };
+    this.mx = { badai: 0, cinta: 0, disko: 0, aura: 0, tengah: 0, jempol: 0 };
     this.active = null;
     this.cand = null;
     this.candT = 0;
@@ -447,9 +608,12 @@ class EffectSession {
     this.clock = 0;
     this.shake = 0;
 
-    // Interpolasi tangan mulus di antara frame AI
+    // Interpolasi tangan mulus + kecepatan tangan (untuk cegah gestur palsu saat tangan berkelebat)
     this.targetHandsNorm = [];
     this.smoothHandsNorm = [];
+    this.handSpeeds = [];
+    this.prevAiHands = [];
+    this.prevAiTime = 0;
 
     // Kanvas kecil khusus AI (320x180 untuk tangan, 192x108 untuk segmentasi) -> beban GPU/CPU turun >85%!
     this.aiCanvas = document.createElement('canvas');
@@ -513,15 +677,65 @@ class EffectSession {
     this.embers = [];
     this.auraRings = [];
     this.bodyCenter = null;
+
+    // Reaksi Emoji Gaya iPhone (Jempol 👍 & Jari Tengah 🖕)
+    this.reactions = {
+      jempol: { popT: 0, items: [], sparks: [], acc: 0, centers: [] },
+      tengah: { popT: 0, items: [], sparks: [], acc: 0, centers: [] },
+    };
   }
 
   ingestHands(raw) {
-    this.targetHandsNorm = raw;
+    const now = performance.now() / 1000;
+    const dtAi = Math.max(0.02, Math.min(0.25, now - (this.prevAiTime || now - 0.06)));
+    this.prevAiTime = now;
+
     if (raw.length === 0) {
+      this.targetHandsNorm = [];
       this.smoothHandsNorm = [];
-    } else if (this.smoothHandsNorm.length !== raw.length) {
-      this.smoothHandsNorm = raw.map((h) => h.map((pt) => [pt[0], pt[1]]));
+      this.handSpeeds = [];
+      this.prevAiHands = [];
+      return;
     }
+
+    // Urutkan / cocokkan dengan posisi tangan sebelumnya berdasarkan jarak pergelangan supaya tidak pernah lompat!
+    const matchedSmooth = [];
+    const speeds = [];
+    const usedPrev = new Set();
+
+    for (const h of raw) {
+      let bestIdx = -1;
+      let bestD = 0.35;
+      for (let i = 0; i < this.prevAiHands.length; i++) {
+        if (usedPrev.has(i)) continue;
+        const d0 = Math.hypot(h[0][0] - this.prevAiHands[i][0][0], h[0][1] - this.prevAiHands[i][0][1]);
+        if (d0 < bestD) {
+          bestD = d0;
+          bestIdx = i;
+        }
+      }
+      if (bestIdx >= 0) {
+        usedPrev.add(bestIdx);
+        const prevH = this.prevAiHands[bestIdx];
+        const hs = Math.max(0.04, Math.hypot(h[0][0] - h[9][0], h[0][1] - h[9][1]));
+        // Kecepatan rata-rata pergelangan + ujung telunjuk + ujung jempol relatif terhadap ukuran tangan
+        const v0 = Math.hypot(h[0][0] - prevH[0][0], h[0][1] - prevH[0][1]);
+        const v4 = Math.hypot(h[4][0] - prevH[4][0], h[4][1] - prevH[4][1]);
+        const v8 = Math.hypot(h[8][0] - prevH[8][0], h[8][1] - prevH[8][1]);
+        const spd = ((v0 + v4 + v8) / 3 / dtAi) / hs;
+        speeds.push(spd);
+        const prevSmooth = this.smoothHandsNorm[bestIdx];
+        matchedSmooth.push(prevSmooth ? prevSmooth : h.map((pt) => [pt[0], pt[1]]));
+      } else {
+        speeds.push(0);
+        matchedSmooth.push(h.map((pt) => [pt[0], pt[1]]));
+      }
+    }
+
+    this.prevAiHands = raw.map((h) => h.map((pt) => [pt[0], pt[1]]));
+    this.targetHandsNorm = raw;
+    this.smoothHandsNorm = matchedSmooth;
+    this.handSpeeds = speeds;
   }
 
   ingestMask(raw, mw, mh) {
@@ -607,7 +821,8 @@ class EffectSession {
   decideScene(info) {
     const hands = info.map((x) => x.p);
     if (info.length >= 2) {
-      const hh = detectTwoHandHeart(hands[0], hands[1], info[0].up, info[1].up);
+      const maxSpd = Math.max(info[0].spd || 0, info[1].spd || 0);
+      const hh = detectTwoHandHeart(hands[0], hands[1], info[0].up, info[1].up, maxSpd);
       if (hh) return { cand: 'cinta', isMax: true, ps: hands.slice(0, 2), heart: hh };
       if (info[0].g === 'telapak' && info[1].g === 'telapak') {
         return { cand: 'aura', isMax: false, ps: hands.slice(0, 2), heart: null };
@@ -629,9 +844,10 @@ class EffectSession {
 
   updateGestures(hands, now, dt) {
     this.clock += dt;
-    const info = hands.map((p) => {
+    const info = hands.map((p, idx) => {
       const up = fingersUp(p);
-      return { p, up, g: classifyHand(p, up) };
+      const spd = this.handSpeeds[idx] || 0;
+      return { p, up, spd, g: classifyHand(p, up, spd) };
     });
     const { cand, isMax, ps, heart } = this.decideScene(info);
 
@@ -643,13 +859,19 @@ class EffectSession {
       this.anchor[cand] = ps;
       if (heart) this.heart = heart;
     }
-    if (cand && now - this.candT >= TAHAN) {
+    const holdTime = cand === 'cinta' ? TAHAN_LOVE : TAHAN;
+    if (cand && now - this.candT >= holdTime) {
       if (cand !== this.active) {
         this.active = cand;
         this.maxOn = false;
         this.maxT = null;
         if (cand === 'badai') this.nextStrike = now + 0.3;
         if (cand === 'aura') this.charge = 0;
+        if (cand === 'jempol' || cand === 'tengah') {
+          this.reactions[cand].popT = now;
+          // Burst kembang api kecil khas iPhone Reaction saat balon muncul!
+          this.spawnReactionBurst(cand, ps, now);
+        }
       }
       this.seen = now;
     }
@@ -695,7 +917,14 @@ class EffectSession {
   }
 
   hasAnyEffect() {
-    return this.lv.badai > 0 || this.lv.cinta > 0 || this.lv.disko > 0 || this.lv.aura > 0;
+    return (
+      this.lv.badai > 0 ||
+      this.lv.cinta > 0 ||
+      this.lv.disko > 0 ||
+      this.lv.aura > 0 ||
+      this.lv.tengah > 0 ||
+      this.lv.jempol > 0
+    );
   }
 
   needsBodyMask() {
@@ -1445,6 +1674,187 @@ class EffectSession {
     fg.restore();
   }
 
+  // --------------------- 5. Efek Reaksi Gaya iPhone (Thumbs Up 👍 & Jari Tengah 🖕) ---------------------
+  spawnReactionBurst(kind, hands, now) {
+    const st = this.reactions[kind];
+    const cols =
+      kind === 'jempol'
+        ? [
+            [70, 170, 255],
+            [255, 215, 70],
+            [120, 225, 255],
+            [255, 255, 255],
+          ]
+        : [
+            [255, 85, 105],
+            [255, 175, 60],
+            [255, 110, 200],
+            [255, 255, 255],
+          ];
+    const tipIdx = kind === 'jempol' ? 4 : 12;
+    for (const p of hands || []) {
+      const s = hsize(p);
+      const bx = p[tipIdx][0];
+      const by = p[tipIdx][1] - s * 0.85;
+      for (let i = 0; i < 14; i++) {
+        const a = (i * Math.PI * 2) / 14 + rand(-0.18, 0.18);
+        const spd = rand(180, 440) * (s / 110);
+        st.sparks.push({
+          x: bx,
+          y: by,
+          vx: Math.cos(a) * spd,
+          vy: Math.sin(a) * spd - 40,
+          r: rand(3.5, 7.5),
+          t0: now,
+          life: rand(0.45, 0.85),
+          col: cols[i % cols.length],
+        });
+      }
+    }
+  }
+
+  renderReactionEmoji(kind, fg, w, h, now, dt) {
+    const lv = this.lv[kind];
+    const mx = this.mx[kind];
+    const on = this.active === kind;
+    const hands = this.anchor[kind] || [];
+    const st = this.reactions[kind];
+    const spr = getReactionSprites();
+    const mainSpr = kind === 'jempol' ? spr.jempolMain : spr.tengahMain;
+    const miniSpr = kind === 'jempol' ? spr.jempolMini : spr.tengahMini;
+    const bubSpr = kind === 'jempol' ? spr.jempolBubble : spr.tengahBubble;
+    const tipIdx = kind === 'jempol' ? 4 : 12;
+    const S = h / 720;
+
+    // Haluskan posisi balon utama di atas ujung jari (4 = jempol, 12 = jari tengah) seperti reaksi FaceTime iOS
+    while (st.centers.length < hands.length) {
+      const p = hands[st.centers.length];
+      const s = hsize(p);
+      st.centers.push({ x: p[tipIdx][0], y: p[tipIdx][1] - s * 0.92, s });
+    }
+    if (hands.length > 0) {
+      st.centers.length = hands.length;
+      const follow = Math.min(1, dt * 16);
+      for (let i = 0; i < hands.length; i++) {
+        const p = hands[i];
+        const s = hsize(p);
+        const tx = p[tipIdx][0];
+        const ty = Math.max(h * 0.12, p[tipIdx][1] - s * 0.92);
+        st.centers[i].x += (tx - st.centers[i].x) * follow;
+        st.centers[i].y += (ty - st.centers[i].y) * follow;
+        st.centers[i].s += (s - st.centers[i].s) * follow;
+      }
+    }
+
+    // Spawn gelembung emoji melayang ke atas (seperti reaksi tap/gesture iPhone)
+    if (on && lv > 0.2 && st.centers.length > 0) {
+      const rate = (mx > 0.5 ? 16 : 7.5) * st.centers.length;
+      st.acc += dt * rate;
+      while (st.acc >= 1) {
+        st.acc -= 1;
+        const c = st.centers[Math.floor(Math.random() * st.centers.length)];
+        const isBubble = Math.random() < 0.42;
+        st.items.push({
+          x: c.x + randGauss() * c.s * (mx > 0.5 ? 0.85 : 0.45),
+          y: c.y + rand(-0.15, 0.2) * c.s,
+          vx: randGauss() * (mx > 0.5 ? 120 : 55) * S,
+          vy: -rand(165, 330) * S * (1 + 0.25 * mx),
+          size: rand(0.058, 0.108) * h * (isBubble ? 1.12 : 0.95),
+          ang: randGauss() * 0.2,
+          spin: randGauss() * 0.45,
+          ph: rand(0, 6.28),
+          t0: now,
+          life: rand(1.4, 2.4),
+          bubble: isBubble,
+        });
+      }
+    }
+
+    fg.save();
+
+    // 1. Update & gambar gelembung emoji kecil yang melayang naik dan memudar halus
+    const keepIt = [];
+    for (const it of st.items) {
+      const age = now - it.t0;
+      const e = age / it.life;
+      if (e >= 1 || it.y < -0.18 * h) continue;
+      keepIt.push(it);
+
+      it.vx *= Math.exp(-dt * 1.1);
+      it.x += (it.vx + Math.sin(age * 3.4 + it.ph) * 42 * S) * dt;
+      it.y += it.vy * dt;
+      it.ang += it.spin * dt;
+
+      // Animasi spring pop-in (0..0.22s) & smooth fade-out di ujung umur
+      const u = Math.min(1, age / 0.22);
+      const spring = 1 + 2.5 * Math.pow(u - 1, 3) + 1.5 * Math.pow(u - 1, 2);
+      const fadeOut = e < 0.68 ? 1 : 1 - (e - 0.68) / 0.32;
+      const sz = it.size * Math.max(0.15, spring) * (0.9 + 0.1 * fadeOut);
+      const alpha = Math.max(0, Math.min(1, lv * fadeOut));
+
+      fg.globalAlpha = alpha;
+      const c = Math.cos(it.ang);
+      const sn = Math.sin(it.ang);
+      fg.setTransform(c, sn, -sn, c, it.x, it.y);
+      fg.drawImage(it.bubble ? bubSpr : miniSpr, -sz * 0.5, -sz * 0.5, sz, sz);
+    }
+    fg.setTransform(1, 0, 0, 1, 0, 0);
+    st.items = keepIt.slice(-55);
+
+    // 2. Partikel konfeti bulat berkilau khas iOS FaceTime Reaction
+    const keepSp = [];
+    for (const sp of st.sparks) {
+      const e = (now - sp.t0) / sp.life;
+      if (e >= 1) continue;
+      keepSp.push(sp);
+      sp.x += sp.vx * dt;
+      sp.y += sp.vy * dt;
+      sp.vy += 420 * S * dt;
+      sp.vx *= Math.exp(-dt * 3.2);
+      fg.globalAlpha = Math.max(0, (1 - e) * lv);
+      fg.fillStyle = `rgb(${sp.col[0]},${sp.col[1]},${sp.col[2]})`;
+      fg.beginPath();
+      fg.arc(sp.x, sp.y, Math.max(1.2, sp.r * (1 - e * 0.6)), 0, Math.PI * 2);
+      fg.fill();
+    }
+    st.sparks = keepSp.slice(-120);
+
+    // 3. Balon Utama 3D Gaya iPhone melayang membal (bouncy spring + float) tepat di samping/atas tangan
+    const popAge = now - st.popT;
+    const pu = Math.min(1, popAge / 0.32);
+    // Kurva pegas elastis khas animasi iOS
+    const elastic =
+      pu >= 1
+        ? 1
+        : 1 - Math.exp(-6.5 * pu) * Math.cos(9.5 * pu);
+    const bob = Math.sin(now * 4.2) * 6 * S;
+    const tilt = Math.sin(now * 3.1) * 0.08;
+
+    for (const c of st.centers) {
+      const baseSz = Math.max(0.17 * h, Math.min(0.27 * h, c.s * 1.48)) * (1 + 0.15 * mx);
+      const sz = baseSz * Math.max(0.1, elastic) * (0.85 + 0.15 * lv);
+
+      // Pendar lembut di belakang balon utama
+      const glowCol = kind === 'jempol' ? [70, 165, 255] : [255, 85, 110];
+      fg.globalAlpha = 0.32 * lv;
+      const g = fg.createRadialGradient(c.x, c.y + bob, sz * 0.1, c.x, c.y + bob, sz * 0.72);
+      g.addColorStop(0, `rgba(${glowCol[0]},${glowCol[1]},${glowCol[2]},0.75)`);
+      g.addColorStop(1, `rgba(${glowCol[0]},${glowCol[1]},${glowCol[2]},0)`);
+      fg.fillStyle = g;
+      fg.beginPath();
+      fg.arc(c.x, c.y + bob, sz * 0.72, 0, Math.PI * 2);
+      fg.fill();
+
+      fg.globalAlpha = Math.min(1, lv);
+      const cs = Math.cos(tilt);
+      const sn = Math.sin(tilt);
+      fg.setTransform(cs, sn, -sn, cs, c.x, c.y + bob);
+      fg.drawImage(mainSpr, -sz * 0.5, -sz * 0.5, sz, sz);
+    }
+    fg.setTransform(1, 0, 0, 1, 0, 0);
+    fg.restore();
+  }
+
   // --------------------- Render Utama Frame (Selalu Cepat & Mulus 30 FPS) ---------------------
   renderFrame(outCtx, video, w, h, now, dt) {
     const hands = this.getInterpolatedHands(w, h, dt);
@@ -1480,6 +1890,8 @@ class EffectSession {
     if (this.lv.aura > 0) this.renderAura(bg, fg, w2, h2, w, h, k, now, dt);
     if (this.lv.badai > 0) this.renderBadai(bg, fg, w2, h2, w, h, k, now, dt, state);
     if (this.lv.cinta > 0) this.renderCinta(bg, fg, w2, h2, w, h, k, now, dt);
+    if (this.lv.jempol > 0) this.renderReactionEmoji('jempol', fg, w, h, now, dt);
+    if (this.lv.tengah > 0) this.renderReactionEmoji('tengah', fg, w, h, now, dt);
 
     outCtx.save();
 

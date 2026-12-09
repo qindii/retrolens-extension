@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "RetroLens Clean Camera Effects (Umingle)",
-  "version": "1.0.0",
-  "description": "Efek gestur kamera bersih tanpa teks & tanpa suara (Love, Disco, Hujan Petir, Aura Api) langsung di kamera bawaan laptop.",
+  "version": "1.1.0",
+  "description": "Efek gestur kamera bersih tanpa teks & tanpa suara (Love, Disco, Hujan Petir, Aura Api, Thumbs Up & Jari Tengah gaya iPhone) langsung di kamera bawaan laptop.",
   "content_scripts": [
     {
       "matches": [
